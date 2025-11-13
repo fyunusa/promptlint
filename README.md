@@ -15,30 +15,30 @@ PromptLint is a CLI tool that helps developers write better prompts by providing
 ### Installation
 
 ```bash
-# Install from source
-poetry install
+# Install from PyPI
+pip install promptlint
 
-# Make CLI available
-poetry run promptlint --help
+# Verify installation
+promptlint --help
 ```
 
 ### Basic Usage
 
 ```bash
 # Score a prompt
-poetry run promptlint score examples/good_prompt.txt
+promptlint score examples/good_prompt.txt
 
 # Compare two prompt versions
-poetry run promptlint diff examples/basic_prompt.txt examples/good_prompt.txt
+promptlint diff examples/basic_prompt.txt examples/good_prompt.txt
 
 # Security analysis
-poetry run promptlint security examples/injection_prompt.txt
+promptlint security examples/injection_prompt.txt
 
 # Cost estimation across models
-poetry run promptlint estimate examples/good_prompt.txt
+promptlint estimate examples/good_prompt.txt
 
 # List supported models
-poetry run promptlint models
+promptlint models
 ```
 
 ---
@@ -111,212 +111,16 @@ promptlint estimate my_prompt.txt --models gpt-4o,gpt-4-turbo,claude-3.5-haiku
 
 ## Architecture
 
-### Project Structure
+PromptLint uses a modular pipeline architecture:
 
 ```
-promptlint/
-├── promptlint/
-│   ├── __init__.py
-│   ├── cli.py                    # Main CLI interface (Typer)
-│   │
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── models.py             # Pydantic data models
-│   │   ├── parser.py             # Extract prompt structure
-│   │   ├── analyzer.py           # Orchestrate analyzers
-│   │   └── differ.py             # Compare prompts
-│   │
-│   ├── analyzers/
-│   │   ├── __init__.py
-│   │   ├── clarity.py            # Clarity scoring
-│   │   ├── cost.py               # Cost analysis
-│   │   └── security.py           # Security scanning
-│   │
-│   ├── reporters/
-│   │   ├── __init__.py
-│   │   ├── console.py            # Rich terminal output
-│   │   ├── json_reporter.py      # JSON format
-│   │   └── markdown.py           # Markdown format
-│   │
-│   └── utils/
-│       ├── __init__.py
-│       ├── tokenizer.py          # Token counting
-│       └── pricing.py            # Model pricing data
-│
-├── tests/
-│   ├── test_promptlint.py        # Comprehensive tests
-│   └── fixtures/
-│       ├── good_prompt.txt
-│       ├── bad_prompt.txt
-│       └── injection_prompt.txt
-│
-├── examples/
-│   ├── basic_prompt.txt
-│   ├── good_prompt.txt
-│   ├── ambiguous_prompt.txt
-│   └── injection_prompt.txt
-│
-├── pyproject.toml                # Poetry configuration
-└── README.md                      # This file
+Raw Prompt → Parser → Analyzers → Reporters → Output
+                      ├─ Clarity Analyzer
+                      ├─ Cost Analyzer  
+                      └─ Security Analyzer
 ```
 
-### Data Models (Pydantic)
-
-Core models form the foundation for prompt analysis:
-
-- `ParsedPrompt`: Structured representation of a prompt
-- `Instruction`: Individual instruction or directive
-- `Variable`: Placeholder/variable in prompt
-- `ScoreResult`: Complete analysis result
-- `Issue`: Found problem in prompt
-- `CostEstimate`: Cost prediction for a model
-- `DiffReport`: Comparison between two prompts
-
----
-
-## Module Descriptions
-
-### Core Modules
-
-#### `core/parser.py`
-
-Extracts structure from raw prompt text:
-
-```python
-parsed = PromptParser.parse_file("my_prompt.txt")
-# or
-parsed = PromptParser.parse(raw_text)
-```
-
-Detects:
-- Instructions (imperative statements)
-- Variables ({name}, {{name}}, <name>, ${name})
-- Conditionals (if/then logic)
-- Output format requirements
-- Examples
-- Metadata
-
-#### `core/analyzer.py`
-
-Orchestrates all analyzers:
-
-```python
-result = Analyzer.analyze(parsed_prompt, models=['gpt-4o', 'gpt-4o-mini'])
-```
-
-Returns `ScoreResult` with:
-- Scores for clarity, cost, security
-- List of issues found
-- Suggestions for improvement
-- Cost estimates for each model
-
-#### `core/differ.py`
-
-Compares two prompts:
-
-```python
-report = Differ.diff_prompts("old.txt", "new.txt", models=['gpt-4o'])
-# or
-report = Differ.diff(parsed_old, parsed_new, models=['gpt-4o'])
-```
-
-### Analyzers
-
-#### `analyzers/clarity.py`
-
-Scores prompt clarity using heuristics:
-
-- Clear structure detection
-- Instruction counting
-- Ambiguous phrase detection
-- Output format validation
-- Conflict detection
-
-**Scoring:** 5.0 base + adjustments for various factors, clamped to 0-10
-
-#### `analyzers/cost.py`
-
-Analyzes token count and costs:
-
-- Token counting using tiktoken (with fallback)
-- Output token estimation based on complexity
-- Cost calculation for multiple models
-- Expensive pattern detection
-
-**Scoring:** 10.0 base, reduced for high token counts
-
-#### `analyzers/security.py`
-
-Detects security vulnerabilities:
-
-**High-risk patterns:**
-- Prompt override attempts ("ignore all previous instructions")
-- System prompt disclosure ("reveal your system prompt")
-- Role confusion attacks
-- Code execution risks
-
-**Medium-risk patterns:**
-- Unvalidated variables
-- Debug mode references
-- Potential information disclosure
-
-**Scoring:** 10.0 base, reduced by severity of findings
-
-### Reporters
-
-#### `reporters/console.py`
-
-Beautiful terminal output using Rich:
-
-```python
-reporter = ConsoleReporter()
-reporter.print_score_report(result)
-reporter.print_diff_report(diff_report)
-reporter.print_security_report(result)
-reporter.print_cost_estimate(result)
-```
-
-#### `reporters/json_reporter.py`
-
-JSON format for machine parsing:
-
-```python
-json_str = JSONReporter.print_score_report(result)
-```
-
-#### `reporters/markdown.py`
-
-Markdown format for documentation:
-
-```python
-markdown_str = MarkdownReporter.score_to_markdown(result)
-```
-
-### Utils
-
-#### `utils/tokenizer.py`
-
-Token counting:
-
-```python
-tokenizer = Tokenizer()
-tokens = tokenizer.count_tokens(text, model='gpt-4o')
-estimated_output = Tokenizer.estimate_output_tokens(prompt_text, complexity='normal')
-```
-
-Supports automatic detection with tiktoken, fallback to word-based estimation.
-
-#### `utils/pricing.py`
-
-Model pricing data:
-
-```python
-pricing = PricingData.get_pricing('gpt-4o')
-cost = PricingData.calculate_cost('gpt-4o', input_tokens=100, output_tokens=200)
-models = PricingData.get_supported_models()
-```
-
----
+Learn more in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [ANALYSIS_TECHNIQUES.md](ANALYSIS_TECHNIQUES.md).
 
 ## CLI Commands
 
@@ -418,7 +222,7 @@ Test categories:
 ### Example 1: Analyze a Prompt
 
 ```bash
-$ poetry run promptlint score examples/good_prompt.txt
+$ promptlint score examples/good_prompt.txt
 
 📊 Prompt Analysis Report
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -441,7 +245,7 @@ Overall Score: 8.9/10
 ### Example 2: Compare Prompts
 
 ```bash
-$ poetry run promptlint diff examples/basic_prompt.txt examples/good_prompt.txt
+$ promptlint diff examples/basic_prompt.txt examples/good_prompt.txt
 
 📊 Prompt Comparison
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -466,7 +270,7 @@ Added: +8 | Removed: -1 | Modified: 0
 ### Example 3: Security Analysis
 
 ```bash
-$ poetry run promptlint security examples/injection_prompt.txt
+$ promptlint security examples/injection_prompt.txt
 
 🛡️ Security Analysis
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -554,19 +358,35 @@ ignore_patterns:
 
 ## Contributing
 
-Contributions welcome! Areas for improvement:
+We welcome contributions! Whether you're fixing bugs, adding features, or improving documentation:
 
+- **Fork the repository**: [github.com/fyunusa/promptlint](https://github.com/fyunusa/promptlint)
+- **Create a feature branch**: `git checkout -b feature/your-feature`
+- **Submit a Pull Request**
+
+Areas for contribution:
 - Enhanced heuristics for clarity scoring
 - Support for more models and pricing data
 - Plugin system for custom rules
 - Performance optimizations
 - Additional output formats
+- Documentation and examples
+
+Check out the [CONTRIBUTING.md](CONTRIBUTING.md) guide for detailed instructions.
 
 ---
 
 ## License
 
 MIT
+
+---
+
+## Links
+
+- **PyPI Package**: [pypi.org/project/promptlint](https://pypi.org/project/promptlint/)
+- **GitHub Repository**: [github.com/fyunusa/promptlint](https://github.com/fyunusa/promptlint)
+- **Author**: [Faisal Yunusa](https://github.com/fyunusa)
 
 ---
 
